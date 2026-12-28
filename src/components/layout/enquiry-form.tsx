@@ -24,10 +24,13 @@ const initialState: EnquiryState = { status: "idle" };
 
 export function EnquiryForm({
   onDone,
+  cities,
   defaults,
   visitorCity,
 }: {
   onDone?: () => void;
+  /** The cities to choose from: the ERP's regions. */
+  cities: string[];
   /** Pre-filled answers, e.g. from the Find your lift guide. Never name or mobile. */
   defaults?: EnquiryDefaults;
   /** The visitor's approximate city, used when the page does not know one. */
@@ -35,7 +38,13 @@ export function EnquiryForm({
 }) {
   const [state, formAction, pending] = useActionState(sendEnquiry, initialState);
   const formRef = useRef<HTMLFormElement>(null);
+  const keyRef = useRef<HTMLInputElement>(null);
   const attempt = state.status === "invalid" ? state.attempt : "idle";
+
+  // One key per filled-in form, so sending it twice records one enquiry.
+  useEffect(() => {
+    if (keyRef.current) keyRef.current.value = crypto.randomUUID();
+  }, [attempt]);
 
   // After a failed attempt, take the visitor to the first field to fix.
   useEffect(() => {
@@ -52,6 +61,11 @@ export function EnquiryForm({
         {state.delivered ? (
           <>
             <h3 className="text-h3 font-bold">Thanks, {state.name}. We have your enquiry.</h3>
+            {state.reference ? (
+              <p>
+                Your reference is <strong>{state.reference}</strong>.
+              </p>
+            ) : null}
             <p className="text-muted">
               An engineer from your nearest office will call you back to book a site survey.
             </p>
@@ -139,12 +153,13 @@ export function EnquiryForm({
           defaultValue={values.floors}
           error={errors.floors}
         />
-        <Input
-          label="City"
+        <Select
+          label="Nearest city"
           name="city"
-          autoComplete="address-level2"
-          placeholder="e.g. Patna"
-          defaultValue={values.city}
+          required
+          placeholder="Choose one"
+          options={cities.map((city) => ({ value: city, label: city }))}
+          defaultValue={values.city ?? ""}
           error={errors.city}
         />
       </div>
@@ -174,6 +189,8 @@ export function EnquiryForm({
         defaultValue={values.message}
         error={errors.message}
       />
+
+      <input ref={keyRef} type="hidden" name="idempotencyKey" />
 
       {/* Honeypot for bots: hidden from people and assistive tech. */}
       <div aria-hidden="true" className="hidden">

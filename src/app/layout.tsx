@@ -6,6 +6,7 @@ import { SiteFooter } from "@/components/layout/site-footer";
 import { SiteHeader } from "@/components/layout/site-header";
 import { company } from "@/content/company";
 import { cn } from "@/lib/cn";
+import { fallbackCities } from "@/lib/erp";
 import { siteUrl } from "@/lib/seo";
 import "./globals.css";
 
@@ -46,7 +47,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       className={cn(inter.variable, manrope.variable, plexMono.variable, "h-full scroll-pt-header")}
     >
       <body className="flex min-h-full flex-col">
-        <EnquiryProvider>
+        <EnquiryProvider fallbackCities={fallbackCities}>
           <SiteHeader />
           <main id="main" tabIndex={-1} className="flex-1 focus:outline-none">
             {children}

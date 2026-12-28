@@ -4,6 +4,7 @@ import { Container, Section } from "@/components/ui/container";
 import { Eyebrow } from "@/components/ui/eyebrow";
 import { headers } from "next/headers";
 import { parseEnquiryDefaults, visitorCityFrom } from "@/lib/enquiry";
+import { enquiryCities } from "@/lib/erp";
 
 export const metadata: Metadata = {
   title: "Get a free quote",
@@ -24,6 +25,7 @@ export const instant = false;
 export default async function QuotePage({ searchParams }: PageProps<"/quote">) {
   const defaults = parseEnquiryDefaults(await searchParams);
   const visitorCity = visitorCityFrom(await headers());
+  const cities = await enquiryCities();
   return (
     <Section>
       <Container className="grid gap-10 lg:grid-cols-12">
@@ -36,7 +38,7 @@ export default async function QuotePage({ searchParams }: PageProps<"/quote">) {
           </p>
         </div>
         <div className="lg:col-span-6 lg:col-start-7">
-          <EnquiryForm defaults={defaults} visitorCity={visitorCity} />
+          <EnquiryForm cities={cities} defaults={defaults} visitorCity={visitorCity} />
         </div>
       </Container>
     </Section>

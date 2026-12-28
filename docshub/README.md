@@ -19,9 +19,9 @@ Started on 18-Nov-2026. The design prototype (audit, sitemap, desktop and phone 
 
 ## Requests
 
-| Date       | Doc                                                                                                     | Status | Summary                                                                                                                                                                                  |
-| ---------- | ------------------------------------------------------------------------------------------------------- | ------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 2026-11-18 | [Request to the ERP for website enquiries and complaints](requests/2026-11-18-erp-enquiries-request.md) | open   | Asks the ERP backend for a website enquiry endpoint (key, idempotency, exact value lists); outlines complaint logging and tracking, which need ATZ decisions first; filed as ERP PR #327 |
+| Date       | Doc                                                                                                     | Status | Summary                                                                                                                                                                                                                                             |
+| ---------- | ------------------------------------------------------------------------------------------------------- | ------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 2026-11-18 | [Request to the ERP for website enquiries and complaints](requests/2026-11-18-erp-enquiries-request.md) | open   | Asks the ERP backend for a website enquiry endpoint (key, idempotency, exact value lists); enquiries built on both sides, city list pending in the ERP; outlines complaint logging and tracking, where customers will sign in; filed as ERP PR #327 |
 
 ## Decisions (ADRs)
 

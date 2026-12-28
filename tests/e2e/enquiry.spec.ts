@@ -27,6 +27,7 @@ test("the form explains what to fix and keeps what was typed", async ({ page, is
   const drawer = await openDrawer(page, isMobile);
 
   await drawer.getByLabel("What do you need?").selectOption("amc");
+  await drawer.getByLabel("Nearest city").selectOption("Ranchi");
   await drawer.getByLabel("Your name").fill("Test Visitor");
   await drawer.getByLabel("Mobile number").fill("12345");
   await drawer.getByRole("button", { name: "Send enquiry" }).click();
@@ -36,6 +37,7 @@ test("the form explains what to fix and keeps what was typed", async ({ page, is
   await expect(phone).toHaveAttribute("aria-invalid", "true");
   await expect(phone).toBeFocused();
   await expect(drawer.getByLabel("What do you need?")).toHaveValue("amc");
+  await expect(drawer.getByLabel("Nearest city")).toHaveValue("Ranchi");
   await expect(drawer.getByLabel("Your name")).toHaveValue("Test Visitor");
 });
 
@@ -44,7 +46,7 @@ test("a valid enquiry ends with a WhatsApp message to sales", async ({ page }) =
   const form = page.getByRole("main");
   await form.getByLabel("What do you need?").selectOption("new");
   await form.getByLabel("Lift type").selectOption("hospital");
-  await form.getByLabel("City").fill("Patna");
+  await form.getByLabel("Nearest city").selectOption("Patna");
   await form.getByLabel("Your name").fill("Test Visitor");
   await form.getByLabel("Mobile number").fill("98765 43210");
   await form.getByRole("button", { name: "Send enquiry" }).click();

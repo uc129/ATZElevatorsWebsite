@@ -27,6 +27,8 @@ import { EnquiryForm } from "./enquiry-form";
 type EnquiryContextValue = {
   open: (defaults?: EnquiryDefaults) => void;
   close: () => void;
+  /** The cities to choose from: the ERP's regions once loaded, our offices until then. */
+  cities: string[];
   /** What the current page knows (e.g. its lift type), for quote buttons anywhere on it. */
   pageDefaults?: EnquiryDefaults;
   setPageDefaults: (defaults?: EnquiryDefaults) => void;
@@ -34,7 +36,14 @@ type EnquiryContextValue = {
 
 const EnquiryContext = createContext<EnquiryContextValue | null>(null);
 
-export function EnquiryProvider({ children }: { children: ReactNode }) {
+export function EnquiryProvider({
+  fallbackCities,
+  children,
+}: {
+  /** The cities to offer until the ERP's list has loaded. */
+  fallbackCities: string[];
+  children: ReactNode;
+}) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   // A new key per opening gives a fresh form each time.
   const [formKey, setFormKey] = useState(0);
@@ -49,14 +58,19 @@ export function EnquiryProvider({ children }: { children: ReactNode }) {
   const close = useCallback(() => dialogRef.current?.close(), []);
   const [pageDefaults, setPageDefaults] = useState<EnquiryDefaults>();
 
-  // The visitor's approximate city, asked once per visit (Vercel only).
+  // The cities to choose from and the visitor's approximate one, asked once per visit.
+  const [cities, setCities] = useState(fallbackCities);
   const [visitorCity, setVisitorCity] = useState<string>();
   useEffect(() => {
     let active = true;
-    fetch("/api/visitor-city")
-      .then((r) => (r.ok ? (r.json() as Promise<{ city: string | null }>) : null))
+    fetch("/api/enquiry-cities")
+      .then((r) =>
+        r.ok ? (r.json() as Promise<{ cities: string[]; visitorCity: string | null }>) : null,
+      )
       .then((data) => {
-        if (active && data?.city) setVisitorCity(data.city);
+        if (!active || !data) return;
+        setCities(data.cities);
+        if (data.visitorCity) setVisitorCity(data.visitorCity);
       })
       .catch(() => {});
     return () => {
@@ -65,8 +79,8 @@ export function EnquiryProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const value = useMemo(
-    () => ({ open, close, pageDefaults, setPageDefaults }),
-    [open, close, pageDefaults],
+    () => ({ open, close, cities, pageDefaults, setPageDefaults }),
+    [open, close, cities, pageDefaults],
   );
 
   function onBackdropClick(event: MouseEvent<HTMLDialogElement>) {
@@ -101,7 +115,13 @@ export function EnquiryProvider({ children }: { children: ReactNode }) {
               <X aria-hidden="true" className="size-5" />
             </button>
           </div>
-          <EnquiryForm key={formKey} onDone={close} defaults={defaults} visitorCity={visitorCity} />
+          <EnquiryForm
+            key={formKey}
+            onDone={close}
+            cities={cities}
+            defaults={defaults}
+            visitorCity={visitorCity}
+          />
         </div>
       </dialog>
     </EnquiryContext.Provider>
@@ -110,6 +130,11 @@ export function EnquiryProvider({ children }: { children: ReactNode }) {
 
 export function useEnquiry() {
   return useContext(EnquiryContext);
+}
+
+/** The quote form placed on a page that is not built per request, such as /contact. */
+export function InlineEnquiryForm() {
+  return <EnquiryForm cities={useEnquiry()?.cities ?? []} />;
 }
 
 /**

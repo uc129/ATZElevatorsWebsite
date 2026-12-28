@@ -27,3 +27,14 @@ Open http://localhost:3000.
 
 - Project rules for contributors and agents: [CLAUDE.md](CLAUDE.md)
 - Plans, decisions and reviews: [docshub/](docshub/README.md)
+
+## Connecting to the ERP
+
+The quote form records enquiries in the ERP when both of these are set in Vercel (or `.env.local`):
+
+| Variable          | Value                                                                    |
+| ----------------- | ------------------------------------------------------------------------ |
+| `ERP_API_URL`     | The ERP API's address, such as `https://localhost:7100`                  |
+| `ERP_WEBSITE_KEY` | The same secret as the API's `Website__EnquiryKey`. Never `NEXT_PUBLIC_` |
+
+Without them, or when the ERP does not answer, the visitor is asked to send the enquiry on WhatsApp.
