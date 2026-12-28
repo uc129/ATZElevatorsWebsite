@@ -1,14 +1,14 @@
 /**
  * Enquiry form: options, validation and the single delivery seam.
  *
- * No database (ADR 0003). Until the ERP endpoint is provided, submitEnquiry()
- * does not store or send anything; the success screen hands the visitor a
- * pre-filled WhatsApp message so the enquiry still reaches the sales team.
- * Connecting the ERP is a change to submitEnquiry() only.
+ * No database (ADR 0003). submitEnquiry() records the enquiry in the ERP.
+ * When the ERP is not set up or does not answer, the success screen hands the
+ * visitor a pre-filled WhatsApp message so the enquiry still reaches sales.
  */
 import { z } from "zod";
 import { company, whatsappHref } from "@/content/company";
 import { quoteHref } from "@/content/navigation";
+import { callErp } from "@/lib/erp";
 
 export const needOptions = [
   { value: "new", label: "New lift installation" },
@@ -49,7 +49,7 @@ export const enquirySchema = z.object({
       message: "Enter a number of floors from 2 to 60.",
     })
     .optional(),
-  city: z.string().trim().max(60).optional(),
+  city: z.string().trim().min(1, "Choose the city nearest to your building.").max(60),
   name: z.string().trim().min(2, "Enter your name.").max(80),
   phone: mobile,
   message: z.string().trim().max(1000, "Keep the message under 1,000 characters.").optional(),
@@ -67,7 +67,14 @@ export type EnquiryState =
       errors: Partial<Record<EnquiryField, string>>;
       values: Partial<Record<EnquiryField, string>>;
     }
-  | { status: "sent"; delivered: boolean; name: string; whatsappUrl: string };
+  | {
+      status: "sent";
+      delivered: boolean;
+      /** The ERP's enquiry number, when it was delivered. */
+      reference?: string;
+      name: string;
+      whatsappUrl: string;
+    };
 
 export const fieldNames: EnquiryField[] = [
   "need",
@@ -238,7 +245,7 @@ export function enquiryWhatsappUrl(e: Enquiry) {
     `Need: ${labelOf(needOptions, e.need)}`,
     `Lift type: ${labelOf(liftTypeOptions, e.liftType)}`,
     e.floors ? `Floors: ${e.floors}` : null,
-    e.city ? `City: ${e.city}` : null,
+    `City: ${e.city}`,
     `Name: ${e.name}`,
     `Mobile: ${e.phone}`,
     e.message ? `Note: ${e.message}` : null,
@@ -246,11 +253,45 @@ export function enquiryWhatsappUrl(e: Enquiry) {
   return whatsappHref(company.phones.marketing, lines.join("\n"));
 }
 
+/** The page a form was sent from, as a path; it tells sales what the visitor was looking at. */
+export function sourcePathFrom(referer: string | null): string | undefined {
+  if (!referer || !URL.canParse(referer)) return undefined;
+  const { pathname, search } = new URL(referer);
+  return `${pathname}${search}`.slice(0, 500);
+}
+
+const receiptSchema = z.object({ reference: z.string().min(1) });
+
+export type EnquiryDelivery = { delivered: true; reference: string } | { delivered: false };
+
 /**
- * Delivery seam. Replace the body with the ERP call when the endpoint is
- * provided. Never log the visitor's personal details.
+ * Records the enquiry in the ERP (POST /api/public/enquiries). Any failure is
+ * "not delivered", so the visitor gets the WhatsApp step and no enquiry is
+ * lost. `idempotencyKey` is one per filled-in form: sending it again records
+ * nothing new. Never log the visitor's personal details.
  */
-export async function submitEnquiry(enquiry: Enquiry): Promise<{ delivered: boolean }> {
-  void enquiry;
-  return { delivered: false };
+export async function submitEnquiry(
+  enquiry: Enquiry,
+  { idempotencyKey, sourcePath }: { idempotencyKey: string; sourcePath?: string },
+): Promise<EnquiryDelivery> {
+  const { phone, floors, message, ...rest } = enquiry;
+  const response = await callErp("/api/public/enquiries", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      ...rest,
+      mobile: phone,
+      floors: floors || undefined,
+      message: message || undefined,
+      sourcePath,
+      idempotencyKey,
+    }),
+    cache: "no-store",
+    timeoutMs: 5000,
+  });
+  if (!response?.ok) return { delivered: false };
+  const receipt = receiptSchema.safeParse(await response.json().catch(() => null));
+  return receipt.success
+    ? { delivered: true, reference: receipt.data.reference }
+    : { delivered: false };
 }

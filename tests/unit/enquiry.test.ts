@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { sendEnquiry } from "@/app/actions/enquiry";
 import {
   enquirySchema,
@@ -10,7 +10,13 @@ import {
   enquiryMessage,
   liftTypeOptions,
   needOptions,
+  sourcePathFrom,
 } from "@/lib/enquiry";
+import { enquiryCities, fallbackCities } from "@/lib/erp";
+
+vi.mock("next/headers", () => ({
+  headers: async () => new Headers({ referer: "https://atz.example/lifts/hospital?from=menu" }),
+}));
 
 const valid = {
   need: "new",
@@ -61,6 +67,95 @@ describe("enquiryWhatsappUrl", () => {
   });
 });
 
+/** Stands in for the ERP: the settings are present and every call gets this answer. */
+function erpAnswers(answer: () => Promise<Response>) {
+  vi.stubEnv("ERP_API_URL", "https://erp.example/");
+  vi.stubEnv("ERP_WEBSITE_KEY", "test-key");
+  const fetchMock = vi.fn((url: URL, init: RequestInit) => {
+    void url;
+    void init;
+    return answer();
+  });
+  vi.stubGlobal("fetch", fetchMock);
+  return fetchMock;
+}
+
+beforeEach(() => {
+  vi.stubEnv("ERP_API_URL", "");
+  vi.stubEnv("ERP_WEBSITE_KEY", "");
+  vi.spyOn(console, "error").mockImplementation(() => {});
+});
+afterEach(() => {
+  vi.unstubAllEnvs();
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
+
+describe("sending to the ERP", () => {
+  const key = "2f0c6a4e-9b1d-4f7a-8c55-0d3e2a1b7c90";
+
+  it("sends the ERP's field names and shows its reference", async () => {
+    const fetchMock = erpAnswers(async () =>
+      Response.json({ reference: "ENQ/00042", replayed: false }, { status: 201 }),
+    );
+    const state = await sendEnquiry({ status: "idle" }, form({ ...valid, idempotencyKey: key }));
+
+    expect(state).toMatchObject({ status: "sent", delivered: true, reference: "ENQ/00042" });
+    const [url, init] = fetchMock.mock.calls[0]!;
+    expect(String(url)).toBe("https://erp.example/api/public/enquiries");
+    expect(new Headers(init.headers).get("X-Website-Key")).toBe("test-key");
+    expect(JSON.parse(String(init.body))).toEqual({
+      need: "new",
+      liftType: "passenger",
+      floors: 5,
+      city: "Patna",
+      name: "Test Visitor",
+      mobile: "9876543210",
+      sourcePath: "/lifts/hospital?from=menu",
+      idempotencyKey: key,
+    });
+  });
+
+  it("makes a key when the form had none", async () => {
+    const fetchMock = erpAnswers(async () => Response.json({ reference: "ENQ/00001" }));
+    await sendEnquiry({ status: "idle" }, form({ ...valid, idempotencyKey: "" }));
+    const body = JSON.parse(String(fetchMock.mock.calls[0]![1].body)) as Record<string, string>;
+    expect(body.idempotencyKey).toMatch(/^[0-9a-f-]{36}$/);
+  });
+
+  it.each([
+    ["refuses it", async () => Response.json({ errorCode: "UNAUTHORIZED" }, { status: 401 })],
+    ["answers something else", async () => new Response("<html>", { status: 200 })],
+    ["times out", async () => Promise.reject(new DOMException("slow", "TimeoutError"))],
+  ])("offers WhatsApp, and logs no personal details, when the ERP %s", async (_case, answer) => {
+    erpAnswers(answer);
+    const state = await sendEnquiry({ status: "idle" }, form(valid));
+    expect(state).toMatchObject({ status: "sent", delivered: false });
+    expect(JSON.stringify(vi.mocked(console.error).mock.calls)).not.toMatch(/9876543210|Visitor/);
+  });
+
+  it("reads the page from the referer, and nothing from a bad one", () => {
+    expect(sourcePathFrom("https://atz.example/quote?need=new")).toBe("/quote?need=new");
+    expect(sourcePathFrom("nonsense")).toBeUndefined();
+    expect(sourcePathFrom(null)).toBeUndefined();
+  });
+});
+
+describe("enquiryCities", () => {
+  it("offers the ERP's regions", async () => {
+    erpAnswers(async () => Response.json({ regions: ["Patna", "Jamshedpur"] }));
+    expect(await enquiryCities()).toEqual(["Patna", "Jamshedpur"]);
+  });
+
+  it("offers our offices when the ERP is not set up, has no list or sends an empty one", async () => {
+    expect(await enquiryCities()).toEqual(fallbackCities);
+    erpAnswers(async () => new Response(null, { status: 404 }));
+    expect(await enquiryCities()).toEqual(fallbackCities);
+    erpAnswers(async () => Response.json({ regions: [] }));
+    expect(await enquiryCities()).toEqual(fallbackCities);
+  });
+});
+
 describe("sendEnquiry", () => {
   it("returns field errors and the typed values when invalid", async () => {
     const state = await sendEnquiry({ status: "idle" }, form({ ...valid, need: "", phone: "1" }));
@@ -71,7 +166,12 @@ describe("sendEnquiry", () => {
     expect(state.attempt).toBeTruthy();
   });
 
-  it("is not delivered yet and offers WhatsApp instead", async () => {
+  it("asks for a city", async () => {
+    const state = await sendEnquiry({ status: "idle" }, form({ ...valid, city: "" }));
+    expect(state.status === "invalid" && Object.keys(state.errors)).toEqual(["city"]);
+  });
+
+  it("offers WhatsApp when the ERP is not set up", async () => {
     const state = await sendEnquiry({ status: "idle" }, form(valid));
     expect(state).toMatchObject({ status: "sent", delivered: false, name: "Test" });
   });

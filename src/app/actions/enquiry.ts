@@ -1,9 +1,12 @@
 "use server";
 
+import { headers } from "next/headers";
+import { z } from "zod";
 import {
   enquirySchema,
   enquiryWhatsappUrl,
   fieldNames,
+  sourcePathFrom,
   submitEnquiry,
   type EnquiryField,
   type EnquiryState,
@@ -29,10 +32,15 @@ export async function sendEnquiry(_prev: EnquiryState, formData: FormData): Prom
     return { status: "invalid", attempt: crypto.randomUUID(), errors, values: raw };
   }
 
-  const { delivered } = await submitEnquiry(parsed.data);
+  // The form sets the key; without JavaScript it is empty, so each post gets its own.
+  const key = z.uuid().safeParse(formData.get("idempotencyKey"));
+  const delivery = await submitEnquiry(parsed.data, {
+    idempotencyKey: key.success ? key.data : crypto.randomUUID(),
+    sourcePath: sourcePathFrom((await headers()).get("referer")),
+  });
   return {
     status: "sent",
-    delivered,
+    ...delivery,
     name: parsed.data.name.split(" ")[0] ?? parsed.data.name,
     whatsappUrl: enquiryWhatsappUrl(parsed.data),
   };

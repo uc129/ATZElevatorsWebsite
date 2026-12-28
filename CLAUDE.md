@@ -57,7 +57,8 @@ Plan: [docshub/plans/2026-11-18-website-foundation-plan.md](docshub/plans/2026-1
 - Video: the homepage uses the Indian mall escalator film, the only video on the site. The Patna drone reel (On Road, Instagram) is not used: it was taken off the About page on 18-Nov-2026 (no permission from the creator; its still frame carries their watermark, so don't use that either).
 - Phones: marketing and sales 72570 01413 (also WhatsApp, enquiries); service and breakdowns 93341 19103.
 - Sample photos and testimonials stay labelled as samples ("Verification pending" badge) until real ones arrive. Every photo and film has an entry in `src/content/credits.ts`.
-- No database. The enquiry form sends through one seam, `submitEnquiry()` in `src/lib/enquiry.ts`, until the ERP endpoint is provided.
+- No database. The enquiry form sends through one seam, `submitEnquiry()` in `src/lib/enquiry.ts`, which records the enquiry in the ERP. All ERP calls go through `callErp()` in `src/lib/erp.ts`, on the server only. When the ERP is not set up or does not answer, the visitor gets the WhatsApp step.
+- The enquiry form's cities are the ERP's regions (`enquiryCities()`), never a list kept here; our offices are only the fallback (user, 28-Dec-2026).
 
 ## Git and docs
 

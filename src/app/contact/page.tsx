@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { EnquiryForm } from "@/components/layout/enquiry-form";
+import { InlineEnquiryForm } from "@/components/layout/enquiry";
 import { ContactOptions } from "@/components/sections/contact-options";
 import { Offices } from "@/components/sections/offices";
 import { PageHeader } from "@/components/sections/page-header";
@@ -36,7 +36,7 @@ export default function ContactPage() {
             />
           </div>
           <div className="lg:col-span-6 lg:col-start-7">
-            <EnquiryForm />
+            <InlineEnquiryForm />
           </div>
         </Container>
       </Section>

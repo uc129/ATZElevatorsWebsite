@@ -16,6 +16,21 @@ related:
 
 # Request: take in enquiries from the public website, 18-Nov-2026
 
+> **State on 28-Dec-2026.** Part 1 is built on both sides: the ERP's `POST /api/public/enquiries`
+> (29-Nov, [handoff](https://github.com/uc129/ATZElevatorsERP/blob/master/Architecture/Workspace/handoffs/2026-11-29-website-enquiries-e4-handoff.md))
+> and the website's `submitEnquiry()`. It starts working once `ERP_API_URL` and `ERP_WEBSITE_KEY`
+> are set in Vercel and the same key is in the API's `Website__EnquiryKey`.
+>
+> New for Part 1 (user, 28-Dec): the form's city is a dropdown of the ERP's regions, so the list
+> never drifts. The website reads `GET /api/public/enquiries/regions` (same `X-Website-Key`),
+> answering `{ "regions": ["Patna", ...] }`: active regions, in `sort_order`. Not built in the ERP
+> yet; until it is, the form offers our office cities. It should have its own rate limit, so
+> reading the list never uses up the enquiries' limit.
+>
+> Decided for Parts 2 to 4 (user, 28-Dec): the customer signs in with their registered email or
+> phone number, for complaints and every other customer feature. This answers question 1 of
+> Part 2 and the sign-in question of Part 4.
+
 From the ATZ website (`uc129/ATZElevatorsWebsite`, Next.js on Vercel) to the backend (the
 **claude** account). Asked for by the user on 18-Nov-2026.
 
